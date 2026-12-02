@@ -134,9 +134,14 @@ temporary.replace(p);p.with_suffix('.sha256').write_text(expected+'\\n')
             if cancelled.is_set():raise RuntimeError("Transfer cancelled")
             source=target=None
             try:
-                source=subprocess.Popen(command(a.source_host,src_code,str(PurePosixPath(a.source)/name),offset,count),stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
-                target=subprocess.Popen(command(a.target_host,dst_code,stage+'/parts/'+key,count),stdin=source.stdout,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,start_new_session=True)
-                with active_lock:active.update((source,target))
+                # Cancellation and process registration share this lock, so a
+                # newly spawned SSH cannot escape the main thread's cleanup.
+                with active_lock:
+                    if cancelled.is_set():raise RuntimeError("Transfer cancelled")
+                    source=subprocess.Popen(command(a.source_host,src_code,str(PurePosixPath(a.source)/name),offset,count),stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
+                    active.add(source)
+                    target=subprocess.Popen(command(a.target_host,dst_code,stage+'/parts/'+key,count),stdin=source.stdout,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,start_new_session=True)
+                    active.add(target)
                 source.stdout.close()
                 _,err=target.communicate(timeout=600);source.wait(timeout=30)
                 if target.returncode or source.returncode:raise RuntimeError((err.decode(errors='replace'),source.stderr.read().decode(errors='replace')))
