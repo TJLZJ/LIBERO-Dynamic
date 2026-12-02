@@ -25,7 +25,17 @@ test ! -e "$ready" || { echo 'Readiness path for this job already exists'; exit 
 export TMPDIR="$PWD/.tmp" OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 PYTHONUNBUFFERED=1
 export OPENPI_DATA_HOME="/shared/public/$(id -un)/ReflexBench/pi05/openpi-cache"
 export XLA_PYTHON_CLIENT_MEM_FRACTION=.65
-port=20975
+lock_root="/shared/public/$(id -un)/.locks/pi05-ports"
+mkdir -p "$lock_root"
+base=$((20000 + ($(id -u) - 2001) * 50))
+port=''
+for ((offset=3;offset<50;offset++)); do
+  candidate=$((base+offset))
+  exec 8>"$lock_root/$(hostname -s)-$candidate.lock"
+  if flock -n 8; then port=$candidate; break; fi
+  exec 8>&-
+done
+[[ -n "$port" ]] || { echo 'No policy port lock available'; exit 1; }
 bash scripts/pi05/run_python.sh scripts/pi05/policy_server.py --checkpoint "$checkpoint" --port "$port" \
  --run-id "libero-${SLURM_JOB_ID}" --ready-file "$ready" > "$output/server-${SLURM_JOB_ID}.log" 2>&1 &
 server_pid=$!
