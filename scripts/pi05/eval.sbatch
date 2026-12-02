@@ -11,23 +11,34 @@ cd "$HOME/Projects/LIBERO-Dynamic"
 checkpoint=${1:?Pass an exported content-verified checkpoint directory}
 output=${2:?Pass a new evaluation output directory}
 phase=${3:-pilot}
-test ! -e "$output/server-ready.json" || { echo "Output contains an old readiness file"; exit 1; }
+resume=${4:-}
+cell=${SLURM_ARRAY_TASK_ID:-${5:-}}
+if [[ -n "$cell" ]]; then output="$output/cell-$cell"; fi
 mkdir -p "$output" .tmp
+exec 9>"$output/.eval.lock"
+flock -n 9 || { echo 'This evaluation output is already locked'; exit 1; }
+if [[ -e "$output/comparison/comparison.json" && "$resume" != resume ]]; then
+  echo 'Existing comparison requires explicit resume argument'; exit 1
+fi
+ready="$output/server-ready-${SLURM_JOB_ID}.json"
+test ! -e "$ready" || { echo 'Readiness path for this job already exists'; exit 1; }
 export TMPDIR="$PWD/.tmp" OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 PYTHONUNBUFFERED=1
 export OPENPI_DATA_HOME="/shared/public/$(id -un)/ReflexBench/pi05/openpi-cache"
 export XLA_PYTHON_CLIENT_MEM_FRACTION=.65
 port=20975
 bash scripts/pi05/run_python.sh scripts/pi05/policy_server.py --checkpoint "$checkpoint" --port "$port" \
- --run-id "libero-${SLURM_JOB_ID}" --ready-file "$output/server-ready.json" > "$output/server.log" 2>&1 &
+ --run-id "libero-${SLURM_JOB_ID}" --ready-file "$ready" > "$output/server-${SLURM_JOB_ID}.log" 2>&1 &
 server_pid=$!
 trap 'kill "$server_pid" 2>/dev/null || true' EXIT
 for ((i=0;i<900;i++)); do
-  if test -s "$output/server-ready.json"; then break; fi
+  if test -s "$ready"; then break; fi
   kill -0 "$server_pid"
   sleep 1
 done
-test -s "$output/server-ready.json"
+test -s "$ready"
 extra=()
 if [[ "$phase" == pilot ]]; then extra+=(--pilot); fi
+if [[ "$resume" == resume ]]; then extra+=(--resume); fi
+if [[ -n "$cell" ]]; then extra+=(--cell-index "$cell"); fi
 export PYTHONPATH="$PWD/scripts/pi05:$PWD/scripts:$PWD:$PWD/external/openpi/packages/openpi-client/src"
 bash scripts/pi05/run_sim.sh scripts/pi05/evaluate.py --output "$output/comparison" --policy-url "http://127.0.0.1:$port" "${extra[@]}"

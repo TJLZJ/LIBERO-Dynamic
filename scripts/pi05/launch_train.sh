@@ -5,8 +5,8 @@ cd "$project"
 steps=${1:-100}
 run=${2:-pilot-fsdp1}
 resume=${3:-}
-mkdir -p "$project/.locks" /mnt/public/jzc/LIBERO-Dynamic/logs
-exec 9>"$project/.locks/gpu7.lock"
+mkdir -p /mnt/public/jzc/.locks /mnt/public/jzc/LIBERO-Dynamic/logs
+exec 9>"/mnt/public/jzc/.locks/pi05-gpu-7.lock"
 flock -n 9 || { echo 'LIBERO GPU7 lock is held'; exit 1; }
 used=$(nvidia-smi -i 7 --query-gpu=memory.used --format=csv,noheader,nounits)
 (( used < 512 )) || { echo "GPU7 busy: ${used} MiB"; exit 1; }
