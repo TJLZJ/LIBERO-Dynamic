@@ -2,7 +2,11 @@
 import unittest
 from types import SimpleNamespace
 import numpy as np
-from controlled import ControlledController
+from controlled import ControlledController,HTTPPolicy
+from http.server import BaseHTTPRequestHandler,HTTPServer
+from unittest import mock
+import json
+import threading
 from realtime_eval.control import ActionRuntime
 
 class Policy:
@@ -41,6 +45,21 @@ class ControllerTest(unittest.TestCase):
             self.assertEqual([i for i,x in enumerate(out) if x is None],[0,1,10,11])
             self.assertEqual(requests[1]['prefix_end'],2)
             self.assertTrue(np.all(np.asarray(requests[1]['action_prefix'])[:,:6]==0))
+    def test_http_ignores_environment_proxy(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body=json.dumps({'action_dim':7,'action_horizon':10}).encode()
+                self.send_response(200);self.send_header('Content-Length',str(len(body)))
+                self.end_headers();self.wfile.write(body)
+            def log_message(self,*args):pass
+        with HTTPServer(('127.0.0.1',0),Handler) as server:
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            try:
+                with mock.patch('urllib.request.getproxies',return_value={'http':'http://127.0.0.1:1'}),mock.patch('urllib.request.proxy_bypass',return_value=False):
+                    policy=HTTPPolicy(f'http://127.0.0.1:{server.server_port}')
+                    self.assertEqual(policy.metadata['action_dim'],7)
+            finally:server.shutdown();thread.join()
+
     def test_rng_and_observation_pairing(self):
         _,async_requests=self.run_mode('async',3,12);_,rtc_requests=self.run_mode('rtc',3,12)
         self.assertEqual([(r['episode_id'],r['observation_step']) for r in async_requests],

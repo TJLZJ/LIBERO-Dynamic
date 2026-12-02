@@ -11,6 +11,8 @@ from realtime_eval.control import ActionChunkPacket
 class HTTPPolicy:
     def __init__(self,url):
         self.url=url.rstrip('/')
+        # Policy RPC is an internal endpoint; never send observations to a proxy.
+        self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self.metadata=self.call('/info')
         if self.metadata['action_dim']!=7 or self.metadata['action_horizon']!=10:
             raise ValueError('Expected H10, seven native delta-pose actions')
@@ -18,7 +20,7 @@ class HTTPPolicy:
     def call(self,path,data=None):
         request=urllib.request.Request(self.url+path,data=None if data is None else json.dumps(data,allow_nan=False).encode(),
                                        headers={'Content-Type':'application/json'})
-        with urllib.request.urlopen(request,timeout=300) as response:return json.load(response)
+        with self.opener.open(request,timeout=300) as response:return json.load(response)
 
     def observation(self,obs,language):
         from eval_dynamic_libero_style import _quat2axisangle
