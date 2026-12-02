@@ -1,0 +1,150 @@
+{
+  "pipeline_passed": true,
+  "episodes": 60,
+  "paired_initial_states_passed": 20,
+  "video_metadata_passed": 60,
+  "finite_action_and_schedule_passed": 60,
+  "checkpoint_id": "eaadbf772829b3b6153198d2c135b251a1ad8b7dfcd9a106b57eee4228667881",
+  "training_step": 200,
+  "metrics": {
+    "sync": {
+      "n": 20,
+      "successes": 3,
+      "success_rate": 0.15,
+      "wilson95": [
+        0.052368745896216595,
+        0.36041886474075696
+      ],
+      "success_first_steps": [
+        150,
+        217,
+        165
+      ],
+      "success_first_seconds": [
+        7.5,
+        10.85,
+        8.25
+      ],
+      "success_mean_seconds": 8.866666666666667,
+      "timeout_failures": 17,
+      "timeout_steps": 600,
+      "timeout_seconds": 30,
+      "qa_pass": 20,
+      "wall_mean_seconds": 132.4935,
+      "wall_total_seconds": 2649.87
+    },
+    "async": {
+      "n": 20,
+      "successes": 7,
+      "success_rate": 0.35,
+      "wilson95": [
+        0.18119182410108206,
+        0.5671457233147638
+      ],
+      "success_first_steps": [
+        80,
+        113,
+        67,
+        75,
+        135,
+        77,
+        76
+      ],
+      "success_first_seconds": [
+        4.0,
+        5.65,
+        3.35,
+        3.75,
+        6.75,
+        3.85,
+        3.8
+      ],
+      "success_mean_seconds": 4.45,
+      "timeout_failures": 13,
+      "timeout_steps": 600,
+      "timeout_seconds": 30,
+      "qa_pass": 19,
+      "wall_mean_seconds": 110.22175,
+      "wall_total_seconds": 2204.435
+    },
+    "rtc": {
+      "n": 20,
+      "successes": 3,
+      "success_rate": 0.15,
+      "wilson95": [
+        0.052368745896216595,
+        0.36041886474075696
+      ],
+      "success_first_steps": [
+        63,
+        78,
+        75
+      ],
+      "success_first_seconds": [
+        3.15,
+        3.9,
+        3.75
+      ],
+      "success_mean_seconds": 3.6,
+      "timeout_failures": 17,
+      "timeout_steps": 600,
+      "timeout_seconds": 30,
+      "qa_pass": 20,
+      "wall_mean_seconds": 132.67974999999998,
+      "wall_total_seconds": 2653.595
+    }
+  },
+  "qa_flags": [
+    {
+      "item_id": "s06_l2_seed10000_rep01_async_e3",
+      "mode": "async",
+      "success": false,
+      "diagnostics": {
+        "targets": {
+          "akita_black_bowl_1": {
+            "samples": 600,
+            "max_platform_path_error_m": 0.0,
+            "max_follow_error_m": 2.6e-05,
+            "max_tilt_deg": 0.0,
+            "min_relative_bottom_z_m": -0.0,
+            "bottom_baseline_source": "first_sample",
+            "birdview_offscreen_ratio": 0.0,
+            "agentview_offscreen_ratio": 0.0,
+            "robot_contacted": true,
+            "robot_contact_sample": 23,
+            "samples_after_robot_contact": 578
+          },
+          "plate_1": {
+            "samples": 600,
+            "max_platform_path_error_m": 0.0,
+            "max_follow_error_m": 0.057388,
+            "max_tilt_deg": 37.741,
+            "min_relative_bottom_z_m": -1.7e-05,
+            "bottom_baseline_source": "first_sample",
+            "birdview_offscreen_ratio": 0.0,
+            "agentview_offscreen_ratio": 0.0,
+            "robot_contacted": false,
+            "robot_contact_sample": null,
+            "samples_after_robot_contact": 0
+          }
+        },
+        "flags": [
+          {
+            "target": "plate_1",
+            "type": "tilt",
+            "value": 37.741
+          }
+        ],
+        "ok": false
+      }
+    }
+  ],
+  "video_caveat": "Native time-faithful replay has each camera horizontally mirrored relative to actual HTTP policy inputs. Visual audit documents reconstructed orientation; no policy preprocessing mismatch.",
+  "artifact_sha256": {
+    "comparison.json": "fc4587b7e6873ab80c327549069b2f8db7075beb8104f102831c05985b758c2a",
+    "results.jsonl": "e48c4f04c6dd235be08c67b144688b5973fd7b20135b231d63b393a1c253685c",
+    "results.csv": "7bc746603ddbee256babec6d9855e18da760774da8b72089f31b6aa1440ed704",
+    "summary.json": "323053cd8843aed7025aa3b04e696cb260768df54e5886b0ac9c5203dc680696",
+    "completed.json": "fd2c93a06f4668abf35690c6a20fb2304f9cf2513589dfcaaa4c05a287b8f0c3"
+  }
+}
