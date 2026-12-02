@@ -1,0 +1,49 @@
+"""Contract tests for elapsed control ticks, action origins and paired requests."""
+import unittest
+from types import SimpleNamespace
+import numpy as np
+from controlled import ControlledController
+from realtime_eval.control import ActionRuntime
+
+class Policy:
+    metadata={}
+    def __init__(self):self.requests=[]
+    def observation(self,obs,language):return {}
+    def call(self,path,data):
+        if path=='/reset':return {}
+        self.requests.append(data)
+        a=np.zeros((10,7));a[:,0]=np.arange(10)/10;a[:,1]=data['request_id']/10;a[:,6]=-1
+        return {'actions':a,'episode_id':data['episode_id'],'request_id':data['request_id'],'latency_s':.01}
+
+class ControllerTest(unittest.TestCase):
+    def run_mode(self,mode,e,steps):
+        policy=Policy();controller=ControlledController(policy,'task',mode,e,10000);controller.reset()
+        runtime=ActionRuntime(7,empty_action='zero');out=[]
+        for step in range(steps):
+            packet=SimpleNamespace(obs={},step_idx=step,episode_id='pair')
+            controller.tick(packet,runtime);action,original,source,underflow,*_=runtime.next_action()
+            out.append(None if underflow else action)
+        return out,policy.requests
+    def test_sync_counts_hold_and_exec(self):
+        out,requests=self.run_mode('sync',3,10)
+        self.assertEqual([r['observation_step'] for r in requests],[0,5])
+        self.assertEqual([i for i,x in enumerate(out) if x is None],[0,1,5,6])
+        np.testing.assert_allclose([x[0] for x in out if x is not None],[0,.1,.2,0,.1,.2])
+    def test_async_retains_old_tail_and_drops_stale_prefix(self):
+        out,requests=self.run_mode('async',3,6)
+        self.assertEqual([r['observation_step'] for r in requests],[0,3])
+        np.testing.assert_allclose([x[0] for x in out[2:]],[.2,.3,.4,.2])
+        np.testing.assert_allclose(np.asarray(requests[1]['action_prefix'])[:7,0],np.arange(3,10)/10)
+        self.assertEqual(requests[1]['prefix_end'],7)
+    def test_h_equals_e_exhaustion_holds_robot(self):
+        for mode in ('async','rtc'):
+            out,requests=self.run_mode(mode,10,20)
+            self.assertEqual([i for i,x in enumerate(out) if x is None],[0,1,10,11])
+            self.assertEqual(requests[1]['prefix_end'],2)
+            self.assertTrue(np.all(np.asarray(requests[1]['action_prefix'])[:,:6]==0))
+    def test_rng_and_observation_pairing(self):
+        _,async_requests=self.run_mode('async',3,12);_,rtc_requests=self.run_mode('rtc',3,12)
+        self.assertEqual([(r['episode_id'],r['observation_step']) for r in async_requests],
+                         [(r['episode_id'],r['observation_step']) for r in rtc_requests])
+
+if __name__=='__main__':unittest.main()
