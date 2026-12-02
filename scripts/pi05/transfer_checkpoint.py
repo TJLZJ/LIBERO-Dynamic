@@ -170,9 +170,13 @@ temporary.replace(p);p.with_suffix('.sha256').write_text(expected+'\\n')
         for future in futures:future.cancel()
         raise
     finally:pool.shutdown(wait=True,cancel_futures=True)
-    result=remote(a.target_host,'''import hashlib,json,sys
+    result=remote(a.target_host,'''import fcntl,hashlib,json,sys
 from pathlib import Path
-stage,dest=map(Path,sys.argv[1:3]);contract=json.loads((stage/'transfer.json').read_text());out=stage/'checkpoint';out.mkdir(exist_ok=True)
+stage,dest=map(Path,sys.argv[1:3]);contract=json.loads((stage/'transfer.json').read_text())
+# SSH disconnect does not guarantee remote process exit. Serialize the entire
+# assembly/publication phase even when an old finalizer is still running.
+lock=(stage/'finalize.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX)
+out=stage/'checkpoint';out.mkdir(exist_ok=True)
 for index,(name,item) in enumerate(sorted(contract['files'].items())):
  p=out/name;p.parent.mkdir(parents=True,exist_ok=True);h=hashlib.sha256();size=0
  with p.open('wb') as writer:
