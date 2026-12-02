@@ -43,14 +43,16 @@ class ControlledController:
 
     def reset(self):
         self.policy.call('/reset',{'episode_id':self.episode_id})
-        self.previous=None;self.previous_original=None;self.previous_observation_step=None;self.schedule=[];self.request=0;self.events=[];self.gripper=-1.
+        self.previous=None;self.previous_original=None;self.previous_observation_step=None;self.schedule=[];self.request=0;self.events=[]
 
     def tick(self,packet,actions):
         if actions.queue_len:raise RuntimeError('Controlled scheduler owns one action per tick')
         ready=[]
         if not self.schedule:
             old=np.empty((0,7),np.float32) if self.previous is None else self.previous[self.execution:]
-            prefix=np.zeros((self.horizon,7),np.float32);prefix[:,6]=self.gripper
+            # Underflow executes seven zeros. Panda's gripper command is
+            # incremental: zero holds its target; repeating +/-1 would change it.
+            prefix=np.zeros((self.horizon,7),np.float32)
             prefix[:len(old)]=old
             request={**self.policy.observation(packet.obs,self.language),'episode_id':self.episode_id,
                 'request_id':self.request,'observation_step':packet.step_idx,'inference_mode':self.mode,
@@ -71,7 +73,7 @@ class ControlledController:
             self.request+=1
         action=self.schedule.pop(0)
         if action is not None:
-            command,original,origin,observation_step=action;self.gripper=float(command[6])
+            command,original,origin,observation_step=action
             ready=[ActionChunkPacket(episode_id=packet.episode_id,chunk_id=origin,
                 obs_step_idx=observation_step,submit_step_idx=observation_step,
                 available_step_idx=packet.step_idx,policy_elapsed_s=0.,actions=command[None],original_actions=original[None],

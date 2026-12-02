@@ -44,7 +44,18 @@ class ControllerTest(unittest.TestCase):
             out,requests=self.run_mode(mode,10,20)
             self.assertEqual([i for i,x in enumerate(out) if x is None],[0,1,10,11])
             self.assertEqual(requests[1]['prefix_end'],2)
-            self.assertTrue(np.all(np.asarray(requests[1]['action_prefix'])[:,:6]==0))
+            self.assertTrue(np.all(np.asarray(requests[1]['action_prefix'])==0))
+    def test_rtc_prefix_matches_every_committed_action_dimension(self):
+        for execution in (3,10):
+            policy=Policy();controller=ControlledController(policy,'task','rtc',execution,10000);controller.reset()
+            runtime=ActionRuntime(7,empty_action='zero');executed=[]
+            for step in range(24):
+                controller.tick(SimpleNamespace(obs={},step_idx=step,episode_id='pair'),runtime)
+                executed.append(runtime.next_action()[0])
+            for request in policy.requests:
+                start=request['observation_step']
+                np.testing.assert_array_equal(np.asarray(request['action_prefix'])[:2],executed[start:start+2])
+
     def test_old_tail_keeps_prediction_origin(self):
         controller=ControlledController(Policy(),'task','async',3,10000);controller.reset()
         runtime=ActionRuntime(7,empty_action='zero');origins=[];observed=[]
