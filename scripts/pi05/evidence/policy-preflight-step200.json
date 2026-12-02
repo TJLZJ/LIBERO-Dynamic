@@ -1,0 +1,72 @@
+{
+  "diagnostic_only": true,
+  "simulator_rollouts": 0,
+  "checkpoint_id": "eaadbf772829b3b6153198d2c135b251a1ad8b7dfcd9a106b57eee4228667881",
+  "training_step": 200,
+  "task": "libero_spatial_task00",
+  "results": {
+    "sync": {
+      "latency_s": 13.40800065617077,
+      "preprocess_s": 0.31665799813345075,
+      "model_s": 13.065411063842475,
+      "postprocess_s": 0.025940778199583292,
+      "shape": [
+        10,
+        7
+      ],
+      "finite": true
+    },
+    "async": {
+      "latency_s": 0.08503035712055862,
+      "preprocess_s": 0.01403638906776905,
+      "model_s": 0.07054221187718213,
+      "postprocess_s": 0.0004583601839840412,
+      "shape": [
+        10,
+        7
+      ],
+      "finite": true
+    },
+    "rtc": {
+      "latency_s": 13.985043385066092,
+      "preprocess_s": 0.010773007990792394,
+      "model_s": 13.973460528068244,
+      "postprocess_s": 0.0008288468234241009,
+      "shape": [
+        10,
+        7
+      ],
+      "finite": true
+    }
+  },
+  "stored_parameter_dtypes": {
+    "vision": [
+      "float32"
+    ],
+    "language": [
+      "float32"
+    ],
+    "action_expert": [
+      "float32"
+    ],
+    "action_projections": [
+      "float32"
+    ]
+  },
+  "rtc_prefix_weights_d2": [
+    1.0,
+    1.0,
+    0.630948007106781,
+    0.3677060306072235,
+    0.1887703388929367,
+    0.07674572616815567,
+    0.017591247335076332,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "reset_reproduces_prediction": true,
+  "sync_async_same_rng_identical": true,
+  "rtc_changes_prediction": true,
+  "stale_request_rejected": true
+}

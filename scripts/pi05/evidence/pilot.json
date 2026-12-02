@@ -1,0 +1,82 @@
+{
+  "parameter_audit.json": {
+    "total_parameters": 3353433872,
+    "trainable_parameters": 3353433872,
+    "all_trainable": true,
+    "groups": {
+      "vision": 414803696,
+      "language": 2508531712,
+      "action_expert": 427932672,
+      "action_projections": 2165792
+    }
+  },
+  "gradient_audit_step1.json": {
+    "grad_norm": 1.083060622215271,
+    "gradient/action_expert": 0.3171972930431366,
+    "gradient/action_projections": 0.2111739218235016,
+    "gradient/language": 0.8317275047302246,
+    "gradient/vision": 0.5796906352043152,
+    "loss": 0.1669294536113739,
+    "update/action_expert": 0.0004943613894283772,
+    "update/action_projections": 3.6655703297583386e-05,
+    "update/language": 0.0010594821069389582,
+    "update/vision": 0.0004714530077762902,
+    "step": 1,
+    "step_wall_s": 80.45704727689736
+  },
+  "gradient_audit_step101.json": {
+    "grad_norm": 0.5526978969573975,
+    "gradient/action_expert": 0.11781910061836243,
+    "gradient/action_projections": 0.0820140615105629,
+    "gradient/language": 0.4234839975833893,
+    "gradient/vision": 0.3248516321182251,
+    "loss": 0.04240875318646431,
+    "update/action_expert": 0.013442032970488071,
+    "update/action_projections": 0.0008825826807878911,
+    "update/language": 0.02820153348147869,
+    "update/vision": 0.011611465364694595,
+    "step": 101,
+    "step_wall_s": 82.59549097204581
+  },
+  "completed-step-100.json": {
+    "steps": 100,
+    "best": {
+      "step": 100,
+      "val_loss": 0.05221894811935376,
+      "val_frames": 386,
+      "checkpoint": "/mnt/public/jzc/LIBERO-Dynamic/runs/v1/pilot-fsdp1/pi05_libero_dynamic_libero_spatial_task00_h10/seed42/best-step-100"
+    }
+  },
+  "completed.json": {
+    "steps": 200,
+    "best": {
+      "step": 200,
+      "val_loss": 0.037673874376969015,
+      "val_frames": 386,
+      "checkpoint": "/mnt/public/jzc/LIBERO-Dynamic/runs/v1/pilot-fsdp1/pi05_libero_dynamic_libero_spatial_task00_h10/seed42/best-step-200"
+    }
+  },
+  "checkpoint_id": "eaadbf772829b3b6153198d2c135b251a1ad8b7dfcd9a106b57eee4228667881",
+  "task": "libero_spatial_task00",
+  "dataset": {
+    "episodes": 45,
+    "frames": 3405,
+    "train_episodes": 40,
+    "val_episodes": 5,
+    "train_frames": 3019,
+    "val_frames": 386,
+    "seed": 42
+  },
+  "native_diagnostic": {
+    "slurm_job": 159520,
+    "diagnostic_only": true,
+    "synthetic_zero_policy": true,
+    "mode_execution_pairs": 6,
+    "control_steps_each": 12,
+    "seconds_each": 0.6,
+    "all_initial_state_hashes_match": true,
+    "warmup_steps": 10,
+    "pre_policy_dynamic_steps": 40
+  },
+  "status": "200-step full-finetune/resume verified; learned-policy closed-loop evaluation pending checkpoint transfer"
+}
