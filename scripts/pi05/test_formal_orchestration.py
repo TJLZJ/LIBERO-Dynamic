@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import stat
 import sys
 import tempfile
 import time
@@ -78,6 +79,25 @@ class OrchestrationTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             remote.validate_contract(contract, current={'frozen': 'modified'})
 
+    def test_internally_consistent_wrong_batch_cannot_pass_contract(self):
+        import copy
+        names = ('evaluate.py', 'controlled.py', 'policy_server.py', 'rtc.py', 'protocol.py', 'journal.py')
+        contract = {'evaluation': {'protocol': 'fixed_d2_native20hz_v1', 'max_steps': 600,
+            'native_configs': {'l1.yaml': 'native'}, 'code_sha256': {'scripts/pi05/' + n: 'expected' for n in names}},
+            'training': {'checkpoint_id': 'a' * 64, 'training_step': 1000}}
+        identity = {'protocol': 'fixed_d2_native20hz_v1', 'pilot': False, 'max_steps': 600,
+            'native_configs': {'l1.yaml': 'native'}, 'evaluation_code_sha256': {n: 'expected' for n in names},
+            'checkpoint_id': 'a' * 64, 'training_step': 1000}
+        report = {'protocol_identity': identity, 'checkpoint_id': 'a' * 64, 'episodes': 8100}
+        remote.validate_report_identity(report, contract)
+        for field, wrong in [('max_steps', 300), ('training_step', 200),
+                ('evaluation_code_sha256', {n: 'old-code' for n in names})]:
+            with self.subTest(field=field):
+                bad = copy.deepcopy(report)
+                bad['protocol_identity'][field] = wrong
+                with self.assertRaises(AssertionError):
+                    remote.validate_report_identity(bad, contract)
+
     def submit_contract(self):
         path = self.root / 'contract.json'
         remote.save(path, {'contract_id': 'a' * 64, 'output': str(self.root / 'output'), 'token': 'b' * 16})
@@ -136,6 +156,34 @@ class OrchestrationTests(unittest.TestCase):
         for value in ('GPU-test,7,50000,49140,50', 'GPU-test,7,1,49140,0\nGPU-other,6,1,49140,0'):
             with self.assertRaises(ValueError):
                 parse_sample(value)
+
+    def test_cancel_during_spawn_reaps_returned_child(self):
+        original = subprocess.Popen
+        children = []
+        def spawning(*args, **kwargs):
+            child = original(*args, **kwargs)
+            children.append(child)
+            follow.request_cancel()  # Signal window: child exists, handle not returned.
+            return child
+        with patch.object(follow, '_cancel_requested', False), patch.object(follow.subprocess, 'Popen', side_effect=spawning):
+            with self.assertRaises(SystemExit):
+                follow.execute([sys.executable, '-c', 'import time; time.sleep(30)'])
+        self.assertEqual(len(children), 1)
+        self.assertIsNotNone(children[0].poll())
+        with self.assertRaises(ProcessLookupError):
+            os.kill(children[0].pid, 0)
+
+    def test_save_fsyncs_file_then_rename_then_directory(self):
+        events = []
+        original = Path.replace
+        def replacing(path, target):
+            events.append('rename')
+            return original(path, target)
+        def syncing(descriptor):
+            events.append('directory' if stat.S_ISDIR(os.fstat(descriptor).st_mode) else 'file')
+        with patch.object(Path, 'replace', replacing), patch.object(remote.os, 'fsync', side_effect=syncing):
+            remote.save(self.root / 'saved.json', {'test': True})
+        self.assertEqual(events, ['file', 'rename', 'directory'])
 
     def test_monitor_sigterm_preserves_sampled_peak_without_gpu(self):
         fake = self.root / 'nvidia-smi'

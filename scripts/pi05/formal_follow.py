@@ -25,30 +25,68 @@ SOURCE_PROJECT = '/root/Projects/LIBERO-Dynamic'
 TARGET_PROJECT = '/shared/home/jianzhongchen/Projects/LIBERO-Dynamic'
 OUTPUT = '/shared/public/jianzhongchen/LIBERO-Dynamic/pi05'
 ACTIVE = {'PENDING', 'RUNNING', 'CONFIGURING', 'COMPLETING', 'SUSPENDED', 'REQUEUED', 'RESIZING'}
+_cancel_requested = False
+
+
+def request_cancel(*_args):
+    # Do not raise from a signal handler: Popen may have created a child but not
+    # returned its handle yet. The owning execute() frame performs cleanup.
+    global _cancel_requested
+    _cancel_requested = True
+
+
+def check_cancel():
+    if _cancel_requested:
+        raise SystemExit('Controller terminated')
+
+
+def pause(seconds):
+    deadline = time.monotonic() + seconds
+    while True:
+        check_cancel()
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return
+        time.sleep(min(1, remaining))
 
 
 def execute(args, timeout=600, pass_fds=(), grace=5):
-    proc = subprocess.Popen(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            start_new_session=True, pass_fds=pass_fds)
+    proc = None
     try:
-        out, err = proc.communicate(timeout=timeout)
+        check_cancel()
+        proc = subprocess.Popen(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                start_new_session=True, pass_fds=pass_fds)
+        deadline = time.monotonic() + timeout
+        while True:
+            check_cancel()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(args, timeout)
+            try:
+                out, err = proc.communicate(timeout=min(1, remaining))
+                break
+            except subprocess.TimeoutExpired:
+                continue
+        check_cancel()
         if proc.returncode:
             raise RuntimeError(f'Command failed ({proc.returncode}): {err[-8000:]}')
         return out.strip()
     except BaseException:
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        try:
-            proc.wait(timeout=grace)
-        except subprocess.TimeoutExpired:
-            pass
+        if proc is not None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                proc.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                pass
         raise
     finally:
-        stop(proc)
-        proc.stdout.close()
-        proc.stderr.close()
+        if proc is not None:
+            stop(proc)
+            proc.stdout.close()
+            proc.stderr.close()
 
 
 def ssh(host, args, timeout=600):
@@ -92,7 +130,13 @@ def transfer(contract, state_path, lock_path):
     # cannot immediately let another benchmark overlap a live helper.
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open('a') as gate:
-        fcntl.flock(gate, fcntl.LOCK_EX)
+        while True:
+            check_cancel()
+            try:
+                fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                pause(1)
         receipt_path = state_path.parent / ('transfer-' + contract['training']['checkpoint_id'] + '.json')
         transcript = execute([sys.executable, str(ROOT / 'scripts/pi05/transfer_checkpoint.py'),
             '--source-host', 'wuwen-2', '--source', contract['training']['checkpoint'],
@@ -184,7 +228,8 @@ def main():
         return
     if not os.environ.get('TMUX'):
         raise RuntimeError('Run this long-lived controller inside local tmux')
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit('Controller terminated'))
+    signal.signal(signal.SIGTERM, request_cancel)
+    signal.signal(signal.SIGINT, request_cancel)
     args.state.parent.mkdir(parents=True, exist_ok=True)
     lock = args.state.with_suffix('.lock').open('a')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -201,6 +246,7 @@ def main():
     resume_authorized = args.resume_failed
     try:
         while True:
+            check_cancel()
             if state['status'] == 'complete':
                 return
             if state['status'] == 'waiting_training':
@@ -250,7 +296,7 @@ def main():
                 print('FORMAL_COMPLETE 8100 episodes', flush=True)
             state['updated_at'] = time.time()
             save(args.state, state)
-            time.sleep(60)
+            pause(60)
     except BaseException as exc:
         state['error'] = str(exc)
         state['needs_attention_at'] = time.time()

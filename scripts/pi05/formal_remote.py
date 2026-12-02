@@ -4,6 +4,7 @@ import fcntl
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -40,9 +41,13 @@ def save(path, value):
     with temporary.open('w') as stream:
         stream.write(json.dumps(value, indent=2, allow_nan=False) + '\n')
         stream.flush()
-        import os
         os.fsync(stream.fileno())
     temporary.replace(path)
+    descriptor = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def training_ready(run=RUN, baseline=BASELINE, root=ROOT, exit_log=None):
@@ -200,6 +205,19 @@ def reconcile_job(contract_path, attempt, job_id, runner=subprocess.run):
         return receipt
 
 
+def validate_report_identity(report, contract):
+    if report['protocol_identity'] is None:
+        assert report['episodes'] == 0 and report['checkpoint_id'] is None
+        return
+    semantic = ('evaluate.py', 'controlled.py', 'policy_server.py', 'rtc.py', 'protocol.py', 'journal.py')
+    expected = {'protocol': contract['evaluation']['protocol'], 'pilot': False,
+        'max_steps': contract['evaluation']['max_steps'], 'native_configs': contract['evaluation']['native_configs'],
+        'evaluation_code_sha256': {name: contract['evaluation']['code_sha256']['scripts/pi05/' + name] for name in semantic},
+        'checkpoint_id': contract['training']['checkpoint_id'], 'training_step': contract['training']['training_step']}
+    assert report['protocol_identity'] == expected, 'Aggregate identity differs from frozen formal contract'
+    assert report['checkpoint_id'] == expected['checkpoint_id']
+
+
 def aggregate(contract, partial=False):
     validate_contract(contract)
     args = [str(ROOT / '.pi05-venv/bin/python'), str(ROOT / 'scripts/pi05/aggregate.py'), contract['output']]
@@ -207,8 +225,7 @@ def aggregate(contract, partial=False):
         args.append('--partial')
     subprocess.run(args, check=True)
     report = read(Path(contract['output']) / 'summary.json')
-    if report['checkpoint_id'] is not None:
-        assert report['checkpoint_id'] == contract['training']['checkpoint_id']
+    validate_report_identity(report, contract)
     if not partial:
         gpu = {}
         for index in range(162):
