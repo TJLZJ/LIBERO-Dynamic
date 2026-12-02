@@ -112,6 +112,9 @@ def main():
                       initial_state_sha256=getattr(episode,'initial_state_sha256',None))
         result['world_contract']='20 Hz native physics; d2 explicit world-advancing control ticks; sync holds robot; async uses previous tail; RTC conditions committed tail. Wall inference is excluded from simulated time.'
         result['policy']='pi05_http';result['policy_server_metadata']=policy.metadata
+        result['control_mode']=row['mode'];result['policy_endpoint']=a.policy_url
+        result['comparison_delay_steps']=2;result['comparison_delay_seconds']=.1
+        result['robot_hold_seconds']=result['action_runtime']['queue_underflow_steps']/20
         if result['status']!='ok':raise RuntimeError(result.get('error_traceback') or result.get('error'))
         state_hash=result['initial_state_sha256']
         if row['pair'] in paired and paired[row['pair']]!=state_hash:raise ValueError('Paired initial state mismatch')
