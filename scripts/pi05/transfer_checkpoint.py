@@ -157,8 +157,9 @@ temporary.replace(p);p.with_suffix('.sha256').write_text(expected+'\\n')
             time.sleep(1)
         raise RuntimeError({'chunk':key,'errors':errors})
     pool=concurrent.futures.ThreadPoolExecutor(a.workers)
+    futures=[]
     try:
-        futures=[pool.submit(transfer,task) for task in tasks]
+        for task in tasks:futures.append(pool.submit(transfer,task))
         for future in concurrent.futures.as_completed(futures):
             completed+=future.result()
             print(json.dumps({'transferred_bytes':completed,'seconds':round(time.monotonic()-started,2)}),flush=True)
