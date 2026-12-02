@@ -45,6 +45,17 @@ class ControllerTest(unittest.TestCase):
             self.assertEqual([i for i,x in enumerate(out) if x is None],[0,1,10,11])
             self.assertEqual(requests[1]['prefix_end'],2)
             self.assertTrue(np.all(np.asarray(requests[1]['action_prefix'])[:,:6]==0))
+    def test_old_tail_keeps_prediction_origin(self):
+        controller=ControlledController(Policy(),'task','async',3,10000);controller.reset()
+        runtime=ActionRuntime(7,empty_action='zero');origins=[];observed=[]
+        for step in range(6):
+            ready=controller.tick(SimpleNamespace(obs={},step_idx=step,episode_id='pair'),runtime)
+            origins.append(ready[0].chunk_id if ready else None)
+            observed.append(ready[0].obs_step_idx if ready else None)
+            runtime.next_action()
+        self.assertEqual(origins,[None,None,0,0,0,1])
+        self.assertEqual(observed,[None,None,0,0,0,3])
+
     def test_http_ignores_environment_proxy(self):
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
