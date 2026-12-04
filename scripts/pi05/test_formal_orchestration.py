@@ -17,6 +17,38 @@ from provenance import IMMUTABLE
 
 
 class OrchestrationTests(unittest.TestCase):
+    def test_readonly_ssh_retries_transient_errors_with_bound(self):
+        errors = [follow.CommandFailed(255, 'connection closed'), subprocess.TimeoutExpired('ssh', 60)]
+        with patch.object(follow, 'execute', side_effect=[*errors, 'ok']) as execute, patch.object(follow, 'pause') as pause:
+            self.assertEqual(follow.ssh('host', ['sacct'], readonly=True), 'ok')
+            self.assertEqual(execute.call_count, 3)
+            self.assertEqual([x.args[0] for x in pause.call_args_list], [5, 15])
+        with patch.object(follow, 'execute', side_effect=errors[0]) as execute, patch.object(follow, 'pause'):
+            with self.assertRaises(follow.CommandFailed):
+                follow.ssh('host', ['sacct'], readonly=True)
+            self.assertEqual(execute.call_count, 3)
+
+    def test_write_ssh_and_nontransient_read_errors_never_retry(self):
+        for readonly, error in [(False, follow.CommandFailed(255, 'closed')),
+                (False, subprocess.TimeoutExpired('ssh', 60)),
+                (True, follow.CommandFailed(1, 'contract mismatch')),
+                (True, RuntimeError('invalid accounting'))]:
+            with self.subTest(readonly=readonly, error=type(error).__name__):
+                with patch.object(follow, 'execute', side_effect=error) as execute, patch.object(follow, 'pause') as pause:
+                    with self.assertRaises(type(error)):
+                        follow.ssh('host', ['command'], readonly=readonly)
+                    self.assertEqual(execute.call_count, 1)
+                    pause.assert_not_called()
+
+    def test_remote_retry_allowlist_excludes_mutations(self):
+        for action in ['snapshot', 'training', 'verify', 'submit', 'reconcile', 'aggregate', 'resume-plan']:
+            with patch.object(follow, 'ssh', return_value='{}') as ssh:
+                follow.remote(action)
+                self.assertEqual(ssh.call_args.kwargs['readonly'], action in {'snapshot', 'training', 'verify'})
+        with patch.object(follow, 'ssh', return_value='163251_0|RUNNING|0:0') as ssh:
+            self.assertEqual(follow.array_states(163251), {0: ('RUNNING', '0:0')})
+            self.assertTrue(ssh.call_args.kwargs['readonly'])
+
     def setUp(self):
         directory = Path(__file__).resolve().parents[2] / '.tmp'
         directory.mkdir(exist_ok=True)

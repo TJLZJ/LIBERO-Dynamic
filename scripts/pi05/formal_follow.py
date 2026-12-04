@@ -28,6 +28,12 @@ ACTIVE = {'PENDING', 'RUNNING', 'CONFIGURING', 'COMPLETING', 'SUSPENDED', 'REQUE
 _cancel_requested = False
 
 
+class CommandFailed(RuntimeError):
+    def __init__(self, returncode, stderr):
+        self.returncode = returncode
+        super().__init__(f'Command failed ({returncode}): {stderr[-8000:]}')
+
+
 def request_cancel(*_args):
     # Do not raise from a signal handler: Popen may have created a child but not
     # returned its handle yet. The owning execute() frame performs cleanup.
@@ -69,7 +75,7 @@ def execute(args, timeout=600, pass_fds=(), grace=5):
                 continue
         check_cancel()
         if proc.returncode:
-            raise RuntimeError(f'Command failed ({proc.returncode}): {err[-8000:]}')
+            raise CommandFailed(proc.returncode, err)
         return out.strip()
     except BaseException:
         if proc is not None:
@@ -89,14 +95,25 @@ def execute(args, timeout=600, pass_fds=(), grace=5):
             proc.stderr.close()
 
 
-def ssh(host, args, timeout=600):
-    return execute(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, shlex.join(args)], timeout)
+def ssh(host, args, timeout=600, *, readonly=False):
+    command = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, shlex.join(args)]
+    attempts = 3 if readonly else 1
+    for attempt in range(attempts):
+        try:
+            return execute(command, timeout)
+        except (CommandFailed, subprocess.TimeoutExpired) as exc:
+            transient = isinstance(exc, subprocess.TimeoutExpired) or exc.returncode == 255
+            if not transient or attempt + 1 == attempts:
+                raise
+            print(f'Retrying read-only SSH query after {type(exc).__name__} ({attempt + 1}/{attempts})', flush=True)
+            pause((5, 15)[attempt])
 
 
 def remote(action, *args, source=False, timeout=600):
     host, project = ('wuwen-2', SOURCE_PROJECT) if source else ('4090-40ka', TARGET_PROJECT)
     output = ssh(host, ['bash', project + '/scripts/pi05/run_python.sh',
-        project + '/scripts/pi05/formal_remote.py', action, *map(str, args)], timeout)
+        project + '/scripts/pi05/formal_remote.py', action, *map(str, args)], timeout,
+        readonly=action in {'snapshot', 'training', 'verify'})
     return json.loads(output.splitlines()[-1])
 
 
@@ -204,7 +221,7 @@ print(r.returncode==0)
 
 def array_states(job):
     output = ssh('4090-40ka', ['sacct', '-j', str(job), '--array', '--allocations', '--noheader', '--parsable2',
-        '--format=JobID%64,State%32,ExitCode'], timeout=60)
+        '--format=JobID%64,State%32,ExitCode'], timeout=60, readonly=True)
     result = {}
     for line in output.splitlines():
         job_id, status, code, *_ = line.split('|')
